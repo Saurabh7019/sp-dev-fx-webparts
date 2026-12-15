@@ -1,0 +1,158 @@
+@import "~@fluentui/react/dist/sass/References.scss";
+
+.dynamicPoll {
+  overflow: hidden;
+  padding: 1em;
+  color: "[theme:bodyText, default: #323130]";
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  &.teams {
+    font-family: $ms-font-family-fallbacks;
+  }
+}
+
+.container {
+  max-width: 600px;
+  width: 100%;
+  background: "[theme:white, default: #ffffff]";
+  border-radius: 8px;
+  border-color: "[theme:neutralLight, default: #edebe9]";
+  border-style: solid;
+  border-width: 1px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+}
+
+.header {
+  background: "[theme:themeDark, default: #005a9e]";
+  padding: 20px;
+  text-align: center;
+
+  h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 600;
+    color: "[theme:white, default: #ffffff]";
+  }
+}
+
+.content {
+  padding: 24px;
+}
+
+.question {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 20px;
+  color: "[theme:bodyText, default: #323130]";
+}
+
+.msgContainer {
+  padding: 40px 20px;
+  text-align: center;
+  color: #605e5c;
+
+  h3 {
+    margin-top: 0;
+    color: "[theme:themePrimary, default: #0078d4]";
+  }
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  color: "[theme:themePrimary, default: #0078d4]";
+  font-weight: 600;
+}
+
+.noPoll {
+  background-color: #f9f9f9;
+  border-radius: 8px;
+  padding: 40px;
+  text-align: center;
+  color: #a19f9d;
+  font-style: italic;
+}
+
+.actions {
+  margin-top: 25px;
+  text-align: right;
+}
+
+.pollResultsItem {
+  margin-bottom: 12px;
+  border-radius: 4px;
+  padding: 6px 10px;
+}
+
+.pollResults {
+  border-top-color: "[theme:neutralLight, default: #edebe9]";
+  border-top-style: solid;
+  border-top-width: 1px;
+  margin-top: 24px;
+  padding-top: 20px;
+
+  h3 {
+    color: "[theme:bodyText, default: #323130]";
+    font-size: 18px;
+    margin: 0;
+  }
+}
+
+.selectedResult {
+  background-color: "[theme:themeLighterAlt, default: #eff6fc]";
+  padding: 8px 10px;
+}
+
+.yourChoice {
+  color: "[theme:themePrimary, default: #0078d4]";
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  margin-left: 8px;
+}
+
+.progressBar {
+  background-color: "[theme:themePrimary, default: #0078d4]";
+}
+
+.pollResultsAnswer {
+  overflow-wrap: anywhere;
+}
+
+.pollResultsRow {
+  align-items: flex-start;
+  color: "[theme:neutralSecondary, default: #605e5c]";
+  display: flex;
+  font-size: 13px;
+  gap: 16px;
+  justify-content: space-between;
+  line-height: 18px;
+  margin-bottom: 5px;
+
+  .pollResultsAnswer {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.voteSummary {
+  white-space: nowrap;
+}
+
+.screenReaderOnly {
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  width: 1px;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

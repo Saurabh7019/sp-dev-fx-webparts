@@ -14,8 +14,8 @@ import * as strings from "modernCalendarStrings";
 import { IModernCalendarWebPartProps } from "./IModernCalendarWebPartProps";
 import CalendarTemplate from "./CalendarTemplate";
 
-import * as jQuery from "jquery";
-import * as moment from "moment";
+import jQuery from "jquery";
+import moment from "moment";
 import Swal from "sweetalert2";
 import { SPComponentLoader } from "@microsoft/sp-loader";
 import { SPHttpClient, SPHttpClientResponse } from "@microsoft/sp-http";
@@ -41,6 +41,33 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
     super();
   }
 
+  private _log(level: 'debug' | 'info' | 'warn' | 'error', message: string, data?: any): void {
+    const payload: any = {
+      ts: new Date().toISOString(),
+      level,
+      message,
+    };
+    if (data !== undefined) {
+      payload.data = data;
+    }
+    // Prefix so it's easy to find in logs
+    const prefix = '[ModernCalendarWebPart]';
+    try {
+      if (level === 'error') {
+        console.error(prefix, payload);
+      } else if (level === 'warn') {
+        console.warn(prefix, payload);
+      } else if (level === 'debug' && typeof console.debug === 'function') {
+        console.debug(prefix, payload);
+      } else {
+        console.log(prefix, payload);
+      }
+    } catch {
+      // Fallback to plain console.log if structured logging fails
+      console.log(prefix, message, data);
+    }
+  }
+
   public render(): void {
     if (this.properties.theme != null) {
       SPComponentLoader.loadCss(this.properties.theme);
@@ -58,9 +85,14 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
       this.properties.title == null ||
       this.properties.detail == null
     ) {
-      this.domElement.innerHTML = CalendarTemplate.emptyHtml(
-        this.properties.description
-      );
+      const missing: string[] = [];
+      if (!this.properties.listTitle) missing.push("listTitle");
+      if (!this.properties.start) missing.push("start");
+      if (!this.properties.end) missing.push("end");
+      if (!this.properties.title) missing.push("title");
+      if (!this.properties.detail) missing.push("detail");
+      this._log('warn', 'Missing required properties for ModernCalendarWebPart', { missing });
+      this.domElement.innerHTML = CalendarTemplate.emptyHtml(this.properties.description);
     } else {
       this.domElement.innerHTML = CalendarTemplate.templateHtml;
       this._renderListAsync();
@@ -88,11 +120,11 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
         !this.properties.title ||
         !this.properties.detail)
     ) {
-     console.log("this.properties.listTitle: "+this.properties.listTitle);
+  this._log('debug', 'this.properties.listTitle', { listTitle: this.properties.listTitle });
 
       this._getListColumns(this.properties.listTitle, this.properties.site).then((response3) => {
         const col: IPropertyPaneDropdownOption[] = [];
-        for (const _innerKey in response3.value) {
+        for (const _innerKey of Object.keys(response3.value)) {
           col.push({
             key: response3.value[_innerKey]["InternalName"],
             text: response3.value[_innerKey]["Title"],
@@ -106,7 +138,7 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
           this.domElement
         );
         this.render();
-      });
+      }).catch((error: unknown) => this._handleConfigurationError(error));
     }
 
     if (!this.properties.other) {
@@ -127,14 +159,14 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
         "Configuration"
       );
       this._getSiteRootWeb().then((response0) => {
-        this._getSites(response0["Url"]).then((response) => {
+        return this._getSites(response0["Url"]).then((response) => {
           const sites: IPropertyPaneDropdownOption[] = [];
           sites.push({
             key: this.context.pageContext.web.absoluteUrl,
             text: "This Site",
           });
           sites.push({ key: "other", text: "Other Site (Specify Url)" });
-          for (const _key in response.value) {
+          for (const _key of Object.keys(response.value)) {
             if (
               this.context.pageContext.web.absoluteUrl !=
               response.value[_key]["Url"]
@@ -147,20 +179,20 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
           }
           this._siteOptions = sites;
           if (this.properties.site) {
-            this._getListTitles(this.properties.site).then((response2) => {
+            return this._getListTitles(this.properties.site).then((response2) => {
               this._dropdownOptions = response2.value.map((list: ISPList) => {
                 return {
                   key: list.Title,
                   text: list.Title,
                 };
               });
-              console.log("this.properties.site: "+this.properties.site );
-              this._getListColumns(
+              this._log('debug', 'this.properties.site', { site: this.properties.site });
+              return this._getListColumns(
                 this.properties.listTitle!,
                 this.properties.site
               ).then((response3) => {
                 const col: IPropertyPaneDropdownOption[] = [];
-                for (const _innerKey in response3.value) {
+                for (const _innerKey of Object.keys(response3.value)) {
                   col.push({
                     key: response3.value[_innerKey]["InternalName"],
                     text: response3.value[_innerKey]["Title"],
@@ -178,7 +210,7 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
             });
           }
         });
-      });
+      }).catch((error: unknown) => this._handleConfigurationError(error));
     } else {
       this._getSitesAsync();
     }
@@ -229,7 +261,7 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
           this.context.statusRenderer.clearLoadingIndicator(this.domElement);
           this.render();
         }).catch(() => {
-          console.log("Error loading lists");
+          this._log('error', 'Error loading lists');
         });
       }
     } else if (propertyPath === "listTitle" && newValue) {
@@ -238,10 +270,10 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
       if (this.properties.other && this.properties.siteOther) {
         siteUrl = this.properties.siteOther;
       }
-      console.log("siteUrl: "+siteUrl );
+  this._log('debug', 'siteUrl', { siteUrl });
       this._getListColumns(newValue, siteUrl).then((response) => {
         const col: IPropertyPaneDropdownOption[] = [];
-        for (const _key in response.value) {
+        for (const _key of Object.keys(response.value)) {
           col.push({
             key: response.value[_key]["InternalName"],
             text: response.value[_key]["Title"],
@@ -252,7 +284,7 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
         this.context.propertyPane.refresh();
         this.context.statusRenderer.clearLoadingIndicator(this.domElement);
         this.render();
-      });
+      }).catch((error: unknown) => this._handleConfigurationError(error));
     } else {
       //Handle other fields here
       this.render();
@@ -330,6 +362,14 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
   private _dropdownOptions: IPropertyPaneDropdownOption[] = [];
   private _columnOptions: IPropertyPaneDropdownOption[] = [];
 
+  private _handleConfigurationError(error: unknown): void {
+    this._log('error', 'Error loading calendar configuration', error);
+    this.context.statusRenderer.clearLoadingIndicator(this.domElement);
+    this.context.statusRenderer.renderError(
+      this.domElement,
+      "There was an error loading the calendar configuration. Please verify the selected site and list."
+    );
+  }
 
 
   private _getSiteRootWeb(): Promise<any> {
@@ -362,7 +402,7 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
         SPHttpClient.configurations.v1
       )
       .then((response: SPHttpClientResponse) => {
-        console.log("response get List Titles ");
+  this._log('debug', 'response get List Titles');
         return response.json();
       });
   }
@@ -378,14 +418,13 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
         SPHttpClient.configurations.v1
       )
       .then((response: SPHttpClientResponse) => {
-        console.log("listsite");
-    console.log(listsite);
+    this._log('debug', 'listsite', { listsite });
         return response.json();
       });
   }
 
   private _getListData(listName: string, site: string): Promise<any> {
-    console.log("listName: "+listName);
+  this._log('debug', 'listName', { listName });
     return this.context.spHttpClient
       .get(
         site +
@@ -399,8 +438,7 @@ export default class ModernCalendarWebPart extends BaseClientSideWebPart<IModern
         SPHttpClient.configurations.v1
       )
       .then((response: SPHttpClientResponse) => {
-        console.log("response get List Data ");
-        console.log(response);
+  this._log('debug', 'response get List Data', { response });
         return response.json();
       });
   }
@@ -436,6 +474,8 @@ const calendar = new Calendar(calendarEl, {
       html: eventDetail, 
       icon: 'info',
 
+    }).catch((error: unknown) => {
+      this._log('error', 'Error displaying calendar event', error);
     });
     
   },
@@ -461,14 +501,14 @@ calendar.render();
 
   private _getSitesAsync(): void {
     this._getSiteRootWeb().then((response) => {
-      this._getSites(response["Url"]).then((response1) => {
+      return this._getSites(response["Url"]).then((response1) => {
         const sites: IPropertyPaneDropdownOption[] = [];
         sites.push({
           key: this.context.pageContext.web.absoluteUrl,
           text: "This Site",
         });
         sites.push({ key: "other", text: "Other Site (Specify Url)" });
-        for (const _key in response1.value) {
+        for (const _key of Object.keys(response1.value)) {
           sites.push({
             key: response1.value[_key]["Url"],
             text: response1.value[_key]["Title"],
@@ -480,7 +520,7 @@ calendar.render();
         if (this.properties.other && this.properties.siteOther) {
           siteUrl = this.properties.siteOther
         }
-        this._getListTitles(siteUrl).then((response2) => {
+        return this._getListTitles(siteUrl).then((response2) => {
           this._dropdownOptions = response2.value.map((list: ISPList) => {
             return {
               key: list.Title,
@@ -489,13 +529,13 @@ calendar.render();
           });
           this.context.propertyPane.refresh();
           if (this.properties.listTitle) {
-            console.log("this.properties.site: "+this.properties.site );
-            this._getListColumns(
+              this._log('debug', 'this.properties.site', { site: this.properties.site });
+            return this._getListColumns(
               this.properties.listTitle,
               this.properties.site
             ).then((response3) => {
               const col: IPropertyPaneDropdownOption[] = [];
-              for (const _innerKey in response3.value) {
+              for (const _innerKey of Object.keys(response3.value)) {
                 col.push({
                   key: response3.value[_innerKey]["InternalName"],
                   text: response3.value[_innerKey]["Title"],
@@ -513,7 +553,7 @@ calendar.render();
           }
         });
       });
-    });
+    }).catch((error: unknown) => this._handleConfigurationError(error));
   }
 
   private _renderListAsync(): void {
@@ -521,16 +561,14 @@ calendar.render();
     if (this.properties.other && this.properties.siteOther) {
       siteUrl = this.properties.siteOther;
     }
-    console.log("siteUrl");
-    console.log(siteUrl);
+  this._log('debug', 'siteUrl', { siteUrl });
     this._getListData(this.properties.listTitle!, siteUrl)
       .then((response) => {
-        console.log("response");
+  this._log('debug', 'response', { response });
         this._renderList(response.value);
       })
       .catch((err) => {
-        console.log("Error loading list data");
-        console.log(err);
+  this._log('error', 'Error loading list data', err);
         this.context.statusRenderer.clearLoadingIndicator(this.domElement);
         this.context.statusRenderer.renderError(
           this.domElement,
